@@ -20,8 +20,11 @@ The native client's self-hosted adapter accepts an explicit HTTPS origin only. A
 | Local project and JEE read-only integrations | Verified |
 | App opening through bounded direct action | Verified with Calculator |
 | Gateway request schema, authentication, quota and client interoperability | Unit tested using synthetic input and mock transport |
+| Linux regression suite | Passed on GitHub Actions |
 | Host provisioning, public TLS endpoint and real remote model | Pending independently authorized infrastructure |
-| Dictation and wake-word live microphone capture | Requires explicit local permission; not exercised in automated test |
+| Voice dependencies, cached local models and macOS speech voice | Verified present; live microphone capture requires explicit local permission and was not exercised |
 | Model latency, load and durability on remote hardware | Pending live evaluation |
 
 Free CPU hosting does not provide frontier inference. Hosting eligibility, account access, available capacity and billing state must be established independently before deployment. There is no automated account setup, paid fallback, or implicit transmission of private data.
+
+See the [Linux service template](../deploy/README.md) for the isolated runtime layout. It has not been tested on a deployed server.

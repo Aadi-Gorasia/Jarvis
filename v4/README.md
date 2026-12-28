@@ -53,4 +53,7 @@ Use `Doctor.command` to verify the runtime, check model availability, run the un
 
 - [Command guide](docs/COMMANDS.md)
 - [Deployment and verification matrix](docs/DEPLOYMENT.md)
+- [Linux service template](deploy/README.md)
 - [Architecture](ARCHITECTURE.md)
+
+The regression workflow uses a standard GitHub-hosted runner on the public repository and has passed the Linux test job. It installs the pinned SDK and uses only synthetic or mocked inputs.

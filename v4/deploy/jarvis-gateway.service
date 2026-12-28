@@ -1,0 +1,39 @@
+# Operator template for an independently authorized Linux host.
+# This service intentionally cannot contact external networks or control a Mac.
+[Unit]
+Description=Jarvis V4 private inference gateway
+After=network.target
+StartLimitIntervalSec=120
+StartLimitBurst=3
+
+[Service]
+Type=simple
+DynamicUser=yes
+WorkingDirectory=/opt/jarvis/v4
+EnvironmentFile=/etc/jarvis/gateway.env
+Environment=JARVIS_GATEWAY_STATE=/var/lib/jarvis-gateway
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/opt/jarvis/.venv/bin/python -B -m jarvis_v4.gateway
+StateDirectory=jarvis-gateway
+StateDirectoryMode=0700
+UMask=0077
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=15
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+IPAddressDeny=any
+IPAddressAllow=localhost
+MemoryMax=1G
+TasksMax=64
+
+[Install]
+WantedBy=multi-user.target
