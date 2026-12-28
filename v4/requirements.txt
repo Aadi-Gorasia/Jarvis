@@ -1,0 +1,1 @@
+OpenJarvis @ git+https://github.com/open-jarvis/OpenJarvis.git@049fae8e3cdbf4951e3516c20063d66ea40f1d6b

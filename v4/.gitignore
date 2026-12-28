@@ -1,0 +1,14 @@
+.env
+.env.*
+!.env.example
+*.sqlite*
+*.db
+*.key
+*.token
+config.local.json
+__pycache__/
+.venv/
+.swift-cache/
+dist/
+*.app/
+.pytest_cache/

@@ -1,17 +1,10 @@
-# Cloud-first Jarvis v4
+# Jarvis V4 architecture
 
-The earlier macOS assistant remains available. V4 uses OpenJarvis's actual inference adapters, message types and event primitives rather than duplicating an AI client. The desktop is a thin local tool and voice client; reasoning defaults to an explicitly selected free-tier hosted model. The local Ollama service can forward authorized cloud requests without an additional desktop API key. A separately deployable authenticated reasoning gateway supports OpenRouter's free router; it must have its own configured credentials.
+An original desktop command center using the pinned Apache-2.0 OpenJarvis upstream SDK for real model transport, event bus and tool types. The prior implementation stays on main.
 
-## Trust boundaries
-
-- Explicit cloud mode sends the current question to the chosen hosted inference provider. Local history, files, screen content and study records are not silently uploaded. Private tool results remain local unless a deliberately reviewed sharing action is added.
-- Tools are registered by capability. Direct, explicit app and workspace operations are bounded; no arbitrary shell, credential access, security bypass or destructive operations.
-- The gateway has no desktop execution authority, no public unauthenticated inference endpoint, and no personal memory database.
-- Free tiers are quota-limited; quota errors are reported and the desktop may offer a local model. No paid-provider fallback is automatic.
-- No secrets, machine paths or personal records are committed.
-
-## Milestones
-1. Provider routing and OpenJarvis engine integration.
-2. Local tools, session storage, native client and personality configuration.
-3. Authenticated cloud gateway, deployment configuration, automated tests and documentation.
-4. Live verification on the desktop; publish the branch and record deployment prerequisites.
+- Mac client: native AppKit, explicit push-to-talk and optional local wake word.
+- Model routing: local Ollama, plus an optional hosted OpenAI-compatible adapter for an eligible, explicitly authorized account with verified free allowance. The default is offline/local. No paid fallback.
+- Capability boundary: local tools read configured project files, Git state, study data and explicit memory; user-authored commands can open configured apps/sites. The model cannot execute shell or arbitrary desktop actions. Cloud only receives the current explicitly selected prompt and public calculator/time results, never private context automatically.
+- State: local SQLite with private permissions and bounded history, usage counters and task events.
+- Cloud hosting: CPU-only infrastructure can host a backend but is not equivalent to frontier inference. Oracle's current Always Free A1 allocation is 2 OCPUs and 12 GB; identity/payment verification is required and idle resources can be reclaimed. No Oracle tenancy was authorized or provisioned. See [Oracle Always Free documentation](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm) and [Oracle FAQ](https://www.oracle.com/in/cloud/free/faq/).
+- Deployment remains explicitly separate from desktop permissions. Do not expose a desktop control port or raw shell to the internet.
