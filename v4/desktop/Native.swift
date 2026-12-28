@@ -15,10 +15,18 @@ final class CommandCenter: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let model = NSPopUpButton()
     var send: NSButton!, dictate: NSButton!
     var busy = false, speakEnabled = true, wakeEnabled = false, speaking = false
-    var wakeProcess: Process?, speechProcess: Process?, dictationProcess: Process?
+    var wakeProcess: Process?, speechProcess: Process?, dictationProcess: Process?, askProcess: Process?
+    var requestGeneration = UUID(), voiceGeneration = UUID(), wakeGeneration = UUID()
     var quickButtons: [NSButton] = []
-    let python = URL(fileURLWithPath: ProcessInfo.processInfo.environment["JARVIS_V4_PYTHON"] ??
-        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Projects/Code/OpenJarvis-reference/.venv/bin/python").path)
+    let python: URL = {
+        let home=FileManager.default.homeDirectoryForCurrentUser
+        let root=Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent()
+        let choices=[ProcessInfo.processInfo.environment["JARVIS_V4_PYTHON"],
+                     root.appendingPathComponent(".venv/bin/python").path,
+                     home.appendingPathComponent("Library/Application Support/Jarvis V4/runtime/bin/python").path,
+                     home.appendingPathComponent("Projects/Code/OpenJarvis-reference/.venv/bin/python").path].compactMap{$0}
+        return URL(fileURLWithPath:choices.first(where:{FileManager.default.isExecutableFile(atPath:$0)}) ?? "/usr/bin/python3")
+    }()
     var bridge: URL { Bundle.main.resourceURL! }
     func label(_ text: String, _ size: CGFloat, _ color: NSColor, _ weight: NSFont.Weight = .regular) -> NSTextField {
         let l = NSTextField(labelWithString: text); l.font = .systemFont(ofSize: size, weight: weight); l.textColor = color; return l
@@ -39,7 +47,7 @@ final class CommandCenter: NSObject, NSApplicationDelegate, NSWindowDelegate {
         item = NSStatusBar.system.statusItem(withLength:NSStatusItem.variableLength)
         item.button?.title = "◉ JARVIS"
         let menu = NSMenu()
-        for (title,action) in [("Open Command Center",#selector(showWindow)),("Toggle hands-free wake word",#selector(toggleWake)),("Toggle spoken replies",#selector(toggleVoice)),("Start Ollama",#selector(startOllama)),("Stop voice & microphone",#selector(stopVoice)),("Quit",#selector(quit))] {
+        for (title,action) in [("Open Command Center",#selector(showWindow)),("Toggle hands-free wake word",#selector(toggleWake)),("Toggle spoken replies",#selector(toggleVoice)),("Start Ollama",#selector(startOllama)),("Stop active work",#selector(stopAll)),("Preferences…",#selector(preferences)),("Stop voice & microphone",#selector(stopVoice)),("Quit",#selector(quit))] {
             let mi = NSMenuItem(title:title,action:action,keyEquivalent:"");mi.target=self;menu.addItem(mi)
         }
         item.menu = menu
@@ -56,7 +64,7 @@ final class CommandCenter: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let main=NSMenu()
         let appItem=NSMenuItem();main.addItem(appItem)
         let appMenu=NSMenu(title:"Jarvis V4");appItem.submenu=appMenu
-        for (title,selector,key) in [("Open Command Center",#selector(showWindow),"j"),("Toggle hands-free wake word",#selector(toggleWake),""),("Toggle spoken replies",#selector(toggleVoice),""),("Stop voice and microphone",#selector(stopVoice),""),("Quit Jarvis V4",#selector(quit),"q")] {
+        for (title,selector,key) in [("Open Command Center",#selector(showWindow),"j"),("Toggle hands-free wake word",#selector(toggleWake),""),("Toggle spoken replies",#selector(toggleVoice),""),("Stop active work",#selector(stopAll),"."),("Preferences…",#selector(preferences),","),("Stop voice and microphone",#selector(stopVoice),""),("Quit Jarvis V4",#selector(quit),"q")] {
             let item=NSMenuItem(title:title,action:selector,keyEquivalent:key);item.target=self;appMenu.addItem(item)
         }
         let editItem=NSMenuItem();main.addItem(editItem)
@@ -77,9 +85,9 @@ final class CommandCenter: NSObject, NSApplicationDelegate, NSWindowDelegate {
         place(status,root,580,602,313,18)
         let left=panel(root,25,94,218,455)
         place(label("WORKSPACES",10,muted,.semibold),left,15,426,190,15)
-        let commands=[("SOX","SOX git status"),("Portfolio","Portfolio git status"),("JEE Study Hub","JEE status"),("Upcoming tests","When is my next JEE test?"),("Backlog","What is my JEE backlog?"),("System status","System status")]
+        let commands=[("SOX","SOX git status"),("Portfolio","Portfolio git status"),("JEE Study Hub","JEE status"),("Upcoming tests","When is my next JEE test?"),("Backlog","What is my JEE backlog?"),("System status","System status"),("My tasks","show tasks")]
         for (i,pair) in commands.enumerated() {
-            let b=btn(pair.0,#selector(quick(_:)),left,12,387-CGFloat(i)*37,194,30);b.toolTip=pair.1;quickButtons.append(b)
+            let b=btn(pair.0,#selector(quick(_:)),left,12,389-CGFloat(i)*32,194,28);b.toolTip=pair.1;quickButtons.append(b)
         }
         place(label("REASONING MODEL",10,muted,.semibold),left,15,145,190,16)
         model.addItem(withTitle:"qwen2.5:3b");place(model,left,12,110,194,28)
@@ -94,7 +102,7 @@ final class CommandCenter: NSObject, NSApplicationDelegate, NSWindowDelegate {
         place(input,root,25,29,613,42)
         dictate=btn("Dictate",#selector(dictateNow),root,645,31,82,38)
         send=btn("Send ↵",#selector(submit),root,731,31,78,38)
-        _=btn("Stop",#selector(stopVoice),root,813,31,82,38)
+        _=btn("Stop",#selector(stopAll),root,813,31,82,38)
         activity.font = .systemFont(ofSize:11);activity.textColor=muted;place(activity,root,28,7,865,16)
     }
     @objc func showWindow() { window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps:true);window.makeFirstResponder(input) }
@@ -143,7 +151,7 @@ final class CommandCenter: NSObject, NSApplicationDelegate, NSWindowDelegate {
             self.status.textColor=active.isEmpty ? rgb(0xe8ae7b) : rgb(0x79d5ae)
             let current=self.model.titleOfSelectedItem ?? "qwen2.5:3b"
             var choices=Array(Set(active+installed)).sorted()
-            if cloudReady { choices += ["Cloud · openai/gpt-oss-120b","Cloud · openai/gpt-oss-20b"] }
+            if cloudReady { choices += (d["cloud_choices"] as? [String] ?? []).map { "Cloud · " + $0 } }
             if !choices.isEmpty && choices != self.model.itemTitles {self.model.removeAllItems();self.model.addItems(withTitles:choices);self.model.selectItem(withTitle:choices.contains(current) ? current : choices[0])}
         }
     }
@@ -154,8 +162,18 @@ final class CommandCenter: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
     func ask(_ q:String) {
         guard !busy else{return}
+        let selection = model.titleOfSelectedItem ?? "qwen2.5:3b"
+        if selection.hasPrefix("Cloud · ") {
+            let a=NSAlert();a.messageText="Send this prompt to the selected cloud model?"
+            a.informativeText="The text of this request may leave your Mac. Local files, history and memory are not automatically included. Avoid sending private information. Cloud mode is optional."
+            a.addButton(withTitle:"Send to cloud");a.addButton(withTitle:"Cancel")
+            guard a.runModal() == .alertFirstButtonReturn else {input.stringValue=q;return}
+        }
         pauseWake();stopSpeech();setBusy(true);append("YOU",q);activity.stringValue="Working…"
-        request(["kind":"ask","question":q,"model":model.titleOfSelectedItem ?? "qwen2.5:3b"]) { d in
+        let generation=UUID();requestGeneration=generation
+        askProcess=request(["kind":"ask","question":q,"model":selection]) { d in
+            guard self.requestGeneration == generation else {return}
+            self.askProcess=nil
             let answer=d["result"] as? String ?? d["error"] as? String ?? "No response"
             self.append("JARVIS",answer);self.setBusy(false);self.activity.stringValue="Ready • microphone off"
             if self.speakEnabled {self.speak(answer)} else {self.armWake()}
@@ -174,7 +192,9 @@ final class CommandCenter: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func listen(_ handsFree:Bool) {
         guard !busy else{return}
         pauseWake();stopSpeech();setBusy(true);activity.stringValue="Listening locally • speak for up to 7 seconds"
+        let generation=UUID();voiceGeneration=generation
         dictationProcess=request(["kind":"dictate"]) { d in
+            guard self.voiceGeneration == generation else{return}
             self.dictationProcess=nil;self.setBusy(false)
             if let e=d["error"] as? String {self.activity.stringValue="Dictation unavailable";self.append("JARVIS",e);self.wakeEnabled=false;return}
             let text=d["result"] as? String ?? ""
@@ -183,11 +203,13 @@ final class CommandCenter: NSObject, NSApplicationDelegate, NSWindowDelegate {
             else {self.input.stringValue=text;self.activity.stringValue="Transcript ready — press Send to confirm"}
         }
     }
-    func pauseWake(){if let p=wakeProcess,p.isRunning {p.terminate()};wakeProcess=nil}
+    func pauseWake(){wakeGeneration=UUID();if let p=wakeProcess,p.isRunning {p.terminate()};wakeProcess=nil}
     func armWake() {
         guard wakeEnabled && !busy && !speaking && wakeProcess == nil else{return}
         activity.stringValue="Wake word active • local microphone listening"
+        let generation=UUID();wakeGeneration=generation
         wakeProcess=request(["kind":"wake"]) { d in
+            guard self.wakeGeneration == generation else{return}
             self.wakeProcess=nil
             guard self.wakeEnabled && !self.busy && !self.speaking else{return}
             if d["result"] as? String == "wake" {self.showWindow();self.listen(true)}
@@ -202,11 +224,32 @@ final class CommandCenter: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if a.runModal() == .alertFirstButtonReturn {wakeEnabled=true;armWake()}
     }
     @objc func toggleVoice(){speakEnabled.toggle();if !speakEnabled {stopSpeech()};activity.stringValue=speakEnabled ? "Spoken replies enabled" : "Spoken replies disabled"}
-    @objc func stopVoice(){wakeEnabled=false;pauseWake();stopSpeech();if let p=dictationProcess,p.isRunning{p.terminate()};activity.stringValue="Voice and wake word stopped • microphone off"}
+    @objc func stopVoice(){
+        wakeEnabled=false;pauseWake();stopSpeech();voiceGeneration=UUID()
+        if let p=dictationProcess,p.isRunning{p.terminate();setBusy(false)}
+        dictationProcess=nil;activity.stringValue="Voice and wake word stopped • microphone off"
+    }
+    @objc func stopAll(){
+        stopVoice();requestGeneration=UUID()
+        if let p=askProcess,p.isRunning {p.terminate();request(["kind":"cancelled"]){_ in };append("JARVIS","Request cancelled.")}
+        askProcess=nil;setBusy(false);activity.stringValue="Stopped • microphone off"
+    }
+    @objc func preferences(){
+        guard !busy else{return}
+        request(["kind":"preferences"]){ d in
+            let a=NSAlert();a.messageText="Jarvis personality";a.informativeText="Adjust the tone of local reasoning. This does not change capabilities or permissions."
+            let view=NSView(frame:NSRect(x:0,y:0,width:350,height:105))
+            let l=NSTextField(labelWithString:"Dry humour (0–100)");l.frame=NSRect(x:0,y:82,width:350,height:18);view.addSubview(l)
+            let slider=NSSlider(value:Double(d["humor"] as? Int ?? 25),minValue:0,maxValue:100,target:nil,action:nil);slider.frame=NSRect(x:0,y:58,width:350,height:20);view.addSubview(slider)
+            let style=NSTextField(string:d["personality"] as? String ?? "Direct, composed and constructive.");style.frame=NSRect(x:0,y:0,width:350,height:49);style.cell?.wraps=true;view.addSubview(style)
+            a.accessoryView=view;a.addButton(withTitle:"Save");a.addButton(withTitle:"Cancel")
+            if a.runModal() == .alertFirstButtonReturn {self.request(["kind":"save_preferences","humor":Int(slider.doubleValue),"personality":style.stringValue]){r in self.activity.stringValue=r["result"] as? String ?? r["error"] as? String ?? "Preferences unavailable"}}
+        }
+    }
     @objc func startOllama(){NSWorkspace.shared.openApplication(at:URL(fileURLWithPath:"/Applications/Ollama.app"),configuration:NSWorkspace.OpenConfiguration()){ _,error in DispatchQueue.main.async{self.activity.stringValue=error == nil ? "Ollama launch requested — checking model" : "Ollama launch failed";self.refresh()}}}
-    @objc func clearMemory(){guard !busy else{return};let a=NSAlert();a.messageText="Clear local Jarvis memory?";a.informativeText="Chat history and saved facts from this app will be deleted.";a.addButton(withTitle:"Cancel");a.addButton(withTitle:"Clear");if a.runModal() == .alertSecondButtonReturn {request(["kind":"clear"]){d in if d["result"] != nil{self.transcript.string="";self.append("JARVIS","Local memory cleared.")}else{self.append("JARVIS",d["error"] as? String ?? "Unable to clear memory")}}}}
-    @objc func quit(){stopVoice();NSApp.terminate(nil)}
-    func applicationWillTerminate(_ notification:Notification){stopVoice()}
+    @objc func clearMemory(){guard !busy else{return};let a=NSAlert();a.messageText="Clear local Jarvis memory?";a.informativeText="Chat history, saved facts and activity history will be deleted. Your task list stays intact.";a.addButton(withTitle:"Cancel");a.addButton(withTitle:"Clear");if a.runModal() == .alertSecondButtonReturn {request(["kind":"clear"]){d in if d["result"] != nil{self.transcript.string="";self.append("JARVIS","Local memory cleared.")}else{self.append("JARVIS",d["error"] as? String ?? "Unable to clear memory")}}}}
+    @objc func quit(){stopAll();NSApp.terminate(nil)}
+    func applicationWillTerminate(_ notification:Notification){stopAll()}
 }
 let app=NSApplication.shared
 let delegate=CommandCenter()

@@ -42,3 +42,15 @@ Use “remember that …”, “show memory”, “list projects”, “open por
 Oracle and other CPU VMs can host a control plane, not a free frontier model. This release keeps desktop capabilities local. Cloud routing is disabled unless configured for an eligible, authorized account; availability and free allowance are not guaranteed. The implemented adapter is experimental, hasn't sent a live request, and has a local daily request cap (which is not a provider billing guarantee).
 
 See [architecture](ARCHITECTURE.md) for boundaries and [OpenJarvis](https://github.com/open-jarvis/OpenJarvis) for upstream license and attribution.
+
+## Native desktop
+
+Build the app on macOS with `desktop/build.command`, then launch with `Start.command`. An existing OpenJarvis Python environment can be reused; otherwise create a Python 3.12 virtual environment in `.venv` and install `requirements.txt`. The release build is ad-hoc signed for local use, not notarized for distribution.
+
+Use `Doctor.command` to verify the runtime, check model availability, run the unit suite and verify the local signature. For local macOS preferences, choose Jarvis V4 → Preferences. Stop interrupts active work and switches off the microphone. Voice permissions still require the OS's normal consent.
+
+## References
+
+- [Command guide](docs/COMMANDS.md)
+- [Deployment and verification matrix](docs/DEPLOYMENT.md)
+- [Architecture](ARCHITECTURE.md)

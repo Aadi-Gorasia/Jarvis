@@ -8,6 +8,7 @@ class Store:
   CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY,role TEXT NOT NULL,content TEXT NOT NULL,provider TEXT NOT NULL,created TEXT DEFAULT CURRENT_TIMESTAMP);
   CREATE TABLE IF NOT EXISTS facts(id INTEGER PRIMARY KEY,content TEXT UNIQUE NOT NULL);
   CREATE TABLE IF NOT EXISTS tasks(id TEXT PRIMARY KEY,title TEXT NOT NULL,state TEXT NOT NULL,result TEXT,created TEXT DEFAULT CURRENT_TIMESTAMP,updated TEXT DEFAULT CURRENT_TIMESTAMP);
+  CREATE TABLE IF NOT EXISTS todos(id TEXT PRIMARY KEY,title TEXT NOT NULL,done INTEGER NOT NULL DEFAULT 0,created TEXT DEFAULT CURRENT_TIMESTAMP);
   CREATE TABLE IF NOT EXISTS usage(day TEXT PRIMARY KEY,calls INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY,kind TEXT NOT NULL,detail TEXT NOT NULL,created TEXT DEFAULT CURRENT_TIMESTAMP);
   """)
@@ -30,7 +31,19 @@ class Store:
  def facts(self):
   with self.db() as d:return [r[0] for r in d.execute("SELECT content FROM facts ORDER BY id DESC LIMIT 30")]
  def clear(self):
-  with self.db() as d:d.execute("DELETE FROM messages");d.execute("DELETE FROM facts")
+  with self.db() as d:
+   for table in ("messages","facts","tasks","audit"):d.execute("DELETE FROM "+table)
+ def add_todo(self,title):
+  if not isinstance(title,str) or not title.strip() or len(title)>500:raise ValueError("Task needs a title up to 500 characters")
+  id=uuid.uuid4().hex[:8]
+  with self.db() as d:d.execute("INSERT INTO todos(id,title) VALUES (?,?)",(id,title.strip()))
+  return id
+ def list_todos(self):
+  with self.db() as d:return [dict(id=i,title=t,done=bool(done)) for i,t,done in d.execute("SELECT id,title,done FROM todos ORDER BY done,created DESC LIMIT 40")]
+ def complete_todo(self,id):
+  with self.db() as d:return bool(d.execute("UPDATE todos SET done=1 WHERE id=?",(id,)).rowcount)
+ def cancel_running(self):
+  with self.db() as d:d.execute("UPDATE tasks SET state='cancelled',updated=CURRENT_TIMESTAMP WHERE state='running'")
  def audit(self,kind,detail):
   # No prompts, secrets or file contents in audit trail.
   with self.db() as d:d.execute("INSERT INTO audit(kind,detail)VALUES(?,?)",(kind,str(detail)[:280]))
