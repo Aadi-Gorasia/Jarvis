@@ -17,3 +17,4 @@ Historical imports created on 2027-01-01 from recovered artifacts, not backdated
 | 6.6 | Source recovered locally; not published | Speaking halo and reviewed follow-up actions. |
 | 6.7 | Source recovered locally; not published | Buffered speech playback and non-repetitive greetings. |
 | 6.8 | Source recovered locally; not published | Staged conversation routing and Engine 1.2; this candidate had a startup freeze and was superseded. |
+| 6.8.1 | Source recovered locally; not published | Asynchronous file loading and single-instance protection; startup recovery. |
