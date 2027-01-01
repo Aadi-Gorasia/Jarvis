@@ -13,3 +13,4 @@ Historical imports created on 2027-01-01 from recovered artifacts, not backdated
 | 6.2 | Documentation only | British speech and conversational style |
 | 6.3.1 | Documentation only | Reviewed action engine and contextual requests |
 | 6.4 | Source recovered locally; not published | Context-aware workflows and calendar gap scheduling. |
+| 6.5 | Source recovered locally; not published | Stable native shell and hot-reloadable engine profile. |
