@@ -15,3 +15,4 @@ Historical imports created on 2027-01-01 from recovered artifacts, not backdated
 | 6.4 | Source recovered locally; not published | Context-aware workflows and calendar gap scheduling. |
 | 6.5 | Source recovered locally; not published | Stable native shell and hot-reloadable engine profile. |
 | 6.6 | Source recovered locally; not published | Speaking halo and reviewed follow-up actions. |
+| 6.7 | Source recovered locally; not published | Buffered speech playback and non-repetitive greetings. |
